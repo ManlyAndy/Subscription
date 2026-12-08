@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>Подписки Skladcheck</title>
+<style>
+:root{--bg:#f4f7fa;--card:#fff;--tx:#14202b;--mut:#6b7a89;--bd:#dde5ec;--pri:#1f6fd6;--g:#22b04b;--r:#e03b3b;--o:#f39c12}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1720;--card:#18232f;--tx:#e7eef5;--mut:#8da0b3;--bd:#27384a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:0}.top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:12px}
+input{font:inherit;color:inherit;background:transparent;border:1px solid var(--bd);border-radius:8px;padding:8px 10px;width:100%}
+label{font-size:12px;color:var(--mut);display:block;margin-bottom:3px}
+button{font:inherit;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:8px;padding:8px 12px;cursor:pointer}
+button.p{background:var(--pri);border-color:var(--pri);color:#fff}button.d{color:var(--r)}button:disabled{opacity:.5}
+.grid{display:grid;grid-template-columns:2fr 2fr 1fr 1fr auto;gap:8px;align-items:end}
+.row{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center}
+.dot{width:18px;height:18px;border-radius:50%;display:inline-block}.green{background:var(--g)}.red{background:var(--r)}.orange{background:var(--o)}
+.name{font-weight:600}.sub{color:var(--mut);font-size:13px}
+.acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.dates{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:end}.dates div{width:150px}
+.err{color:var(--r);min-height:18px;font-size:13px;margin-top:6px}
+.login{max-width:340px;margin:12vh auto}.login input{margin-bottom:10px}
+.note{font-size:13px;color:var(--mut)}
+@media(max-width:700px){.grid{grid-template-columns:1fr 1fr}.row{grid-template-columns:auto 1fr}.acts{grid-column:1/-1;justify-content:flex-start}}
+</style></head><body>
+<div class="wrap" id="app"></div>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const LBL={active:["green","Активна"],inactive:["red","Неактивна"],paused:["orange","Приостановлена"]};
+async function api(path,method="GET",body){
+  const r=await fetch(path,{method,headers:body?{"Content-Type":"application/json"}:{},body:body?JSON.stringify(body):undefined,credentials:"same-origin"});
+  const d=await r.json().catch(()=>({}));
+  if(r.status===401&&path!=="/api/login"){renderLogin();throw new Error("auth")}
+  if(!r.ok)throw new Error(d.error||"Ошибка "+r.status);
+  return d;
+}
+function renderLogin(msg){
+  $("#app").innerHTML=`<div class="card login"><h1>Подписки · вход</h1><p class="note">Доступ только для администратора.</p>
+  <label>Логин</label><input id="lg" autocomplete="username"><label>Пароль</label><input id="pw" type="password" autocomplete="current-password">
+  <button class="p" id="go" style="width:100%">Войти</button><div class="err" id="le">${esc(msg||"")}</div></div>`;
+  const go=async()=>{try{await api("/api/login","POST",{login:$("#lg").value,password:$("#pw").value});load()}catch(e){$("#le").textContent=e.message}};
+  $("#go").onclick=go;$("#pw").onkeydown=e=>{if(e.key==="Enter")go()};
+}
+let S=null;
+async function load(){try{S=await api("/api/state");render()}catch(e){if(e.message!=="auth")alert(e.message)}}
+function render(){
+  const orgs=S.orgs.map(o=>{const [c,t]=LBL[o.state];const on=o.enabled!==false;return `
+  <div class="card" data-org="${esc(o.org)}"><div class="row"><span class="dot ${c}" title="${t}"></span>
+  <div><div class="name">${esc(o.name)} <span class="sub">· @${esc(o.org)}</span></div>
+  <div class="sub">${t} · ${esc(o.startDate)} — ${esc(o.endDate)}</div></div>
+  <div class="acts">
+   <button data-a="toggle">${on?"Выключить":"Включить"}</button>
+   <button data-a="pause">${o.paused?"Возобновить":"Пауза"}</button>
+   <button data-a="extend" title="Продлить на 1 день">Не хватило времени +1 день</button>
+   <button class="d" data-a="del">Удалить</button></div></div>
+  <div class="dates"><div><label>Начало</label><input type="date" data-f="startDate" value="${esc(o.startDate)}"></div>
+  <div><label>Окончание</label><input type="date" data-f="endDate" value="${esc(o.endDate)}"></div>
+  <button data-a="dates">Сохранить даты</button></div></div>`}).join("")||`<div class="card note">Организаций пока нет.</div>`;
+  $("#app").innerHTML=`<div class="top"><h1>Подписки Skladcheck</h1><div class="acts">
+   <label style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="enf" style="width:auto" ${S.enforce?"checked":""}> Контроль подписок включён</label>
+   <button id="out">Выйти</button></div></div>
+  <p class="note">Подписка действует сразу на оба приложения («Отгруженные» и «Собранные»). Изменения применяются в течение ~1 минуты. Организация — часть логина МойСклад после «@» (admin@<b>company</b> → company). Пока контроль выключен, приложения работают по прежним правилам.</p>
+  <div class="card"><div class="grid"><div><label>Организация (после @)</label><input id="n-org" placeholder="company"></div>
+  <div><label>Название</label><input id="n-name" placeholder="ООО Ромашка"></div>
+  <div><label>Начало</label><input id="n-s" type="date" value="${S.today}"></div>
+  <div><label>Окончание</label><input id="n-e" type="date"></div>
+  <button class="p" id="add">Добавить</button></div><div class="err" id="ae"></div></div>${orgs}`;
+  $("#out").onclick=async()=>{await api("/api/logout","POST").catch(()=>{});renderLogin()};
+  $("#enf").onchange=async e=>{try{await api("/api/enforce","POST",{on:e.target.checked})}catch(x){alert(x.message)}load()};
+  $("#add").onclick=async()=>{try{await api("/api/orgs","POST",{org:$("#n-org").value,name:$("#n-name").value,startDate:$("#n-s").value,endDate:$("#n-e").value});load()}catch(e){$("#ae").textContent=e.message}};
+  document.querySelectorAll("[data-org]").forEach(card=>{
+    const org=card.dataset.org,o=S.orgs.find(x=>x.org===org),u="/api/orgs/"+encodeURIComponent(org);
+    const run=async(fn)=>{try{await fn();load()}catch(e){alert(e.message)}};
+    card.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>{
+      const a=b.dataset.a;
+      if(a==="toggle")run(()=>api(u,"PUT",{enabled:o.enabled===false}));
+      if(a==="pause")run(()=>api(u,"PUT",{paused:!o.paused}));
+      if(a==="extend")run(()=>api(u+"/extend","POST"));
+      if(a==="del"&&confirm("Удалить организацию «"+o.name+"»? Её пользователи потеряют доступ (при включённом контроле)."))run(()=>api(u,"DELETE"));
+      if(a==="dates")run(()=>api(u,"PUT",{startDate:card.querySelector('[data-f=startDate]').value,endDate:card.querySelector('[data-f=endDate]').value}));
+    });
+  });
+}
+load();
+</script></body></html>
