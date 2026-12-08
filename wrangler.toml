@@ -1,0 +1,19 @@
+name = "skladcheck-admin"
+main = "worker.js"
+compatibility_date = "2026-09-01"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = true
+
+# То же общее хранилище, что у «Отгруженные» и «Собранные» (тот же id).
+[[kv_namespaces]]
+binding = "ROUTES"
+id = "e260f8330d484350a102405364aa8f58"
+
+# ЛОГИН И ПАРОЛЬ НЕ ПИШЕМ В ЭТОТ ФАЙЛ. Задаются секретами:
+#   Cloudflare Dashboard -> Workers & Pages -> skladcheck-admin -> Settings -> Variables and Secrets
+#   (тип Secret): ADMIN_LOGIN и ADMIN_PASSWORD
+#   или командами:  npx wrangler secret put ADMIN_LOGIN
+#                   npx wrangler secret put ADMIN_PASSWORD
